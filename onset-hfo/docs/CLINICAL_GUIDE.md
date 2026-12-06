@@ -2103,6 +2103,28 @@ with its error, and the steps that do not depend on it still run. The brief
 is of the moment it was written; the Report step's checklist is the live
 answer to what remains.
 
+**The findings, in your name.** The Report step has a Findings box: a few
+lines saying what was recorded, what was found and what limits it. *Draft from
+the results* fills it with the analyses' own sentences (the interictal and
+ictal statements, the segment rule, the agreement with a marked zone, and
+the caveats the analyses attached), each remembered with the file it came
+from. Nothing is composed for you and no model writes anything: the same
+results give the same draft. Then edit:
+
+- a line you **leave as drafted** is printed in the report with its source;
+- a line you **change or add** is printed as written by you, with no source
+  claimed, and the report says the software has not checked it.
+
+*Save the findings* records them under your name. They are part of what a
+sign-off covers: change them and the sign-off is superseded, like any
+result. If an analysis is run again afterwards, a quoted line may no longer
+be what the results say; the Report step tells you how many such lines there
+are and the report marks each one **superseded** until you draft again or
+rewrite it as your own. Your own lines are searched by the de-identification
+check with the rest of the case. From a terminal,
+`python -m onset_hfo.case draft /data/cases/P017` prints the draft with its
+sources.
+
 ## 6. What this has actually been measured to do
 
 Cohort figures from [`EVALUATION.md`](EVALUATION.md), 20 patients, against the

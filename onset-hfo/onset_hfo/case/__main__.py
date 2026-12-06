@@ -4,6 +4,7 @@
     python -m onset_hfo.case convert /data/cases/P017 night1.edf night2.edf --all-as seeg --mains 50
     python -m onset_hfo.case list /data/cases/P017
     python -m onset_hfo.case prep /data/cases/P017
+    python -m onset_hfo.case draft /data/cases/P017
 
 `prep` runs every step that needs no judgement (overview, segments by the
 case's rule, the interictal and ictal analyses), ticks none of them, and
@@ -67,6 +68,11 @@ def main(argv=None) -> int:
                       help="with no sleep scored, take segments from any time (the "
                            "brief says so) rather than wait for sleep to be marked")
     prep.add_argument("--skip-ictal", action="store_true")
+    drafting = sub.add_parser("draft", help="print the findings as they would be drafted "
+                                            "from the results, each line with its source")
+    drafting.add_argument("folder")
+    drafting.add_argument("--save-as", default="", metavar="NAME",
+                          help="save the draft as the case's findings under this name")
     prep.add_argument("--force", action="store_true",
                       help="run even when nothing has changed since the last prep")
     args = parser.parse_args(argv)
@@ -78,6 +84,16 @@ def main(argv=None) -> int:
     case = Case.open(args.folder)
     if args.command == "prep":
         return _prep(case, args)
+    if args.command == "draft":
+        from onset_review import casedraft
+
+        lines = casedraft.draft(case)
+        for entry in lines:
+            print(f"{entry['text']}\n    [{entry['source']}]")
+        if args.save_as:
+            casedraft.save(case, "\n".join(entry["text"] for entry in lines), args.save_as)
+            print(f"saved as the findings of case {case.case_id}, by {args.save_as}")
+        return 0
     if args.command == "list":
         print(f"case {case.case_id}: {len(case.recordings)} recording(s)")
         for rec in case.recordings:

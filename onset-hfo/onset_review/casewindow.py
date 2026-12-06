@@ -61,6 +61,7 @@ from qtpy.QtWidgets import (
     QListWidgetItem,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QSplitter,
@@ -2236,6 +2237,21 @@ class ReportPage(QWidget):
         self.found.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.found.horizontalHeader().setStretchLastSection(True)
         self.found.setMaximumHeight(150)
+        self.findings_text = QPlainTextEdit()
+        self.findings_text.setObjectName("onset_case_findings")
+        self.findings_text.setPlaceholderText(
+            "The findings, one line each. Draft them from the results, then edit: a line "
+            "you leave as drafted is printed with its source, a line you change is printed "
+            "as yours.")
+        self.findings_text.setMaximumHeight(170)
+        self.draft_button = QPushButton("Draft from the results")
+        self.draft_button.setObjectName("onset_case_draft")
+        self.draft_button.clicked.connect(lambda _=False: self.draft_findings())
+        self.save_findings_button = QPushButton("Save the findings")
+        self.save_findings_button.clicked.connect(lambda _=False: self.save_findings())
+        self.findings_status = QLabel("")
+        self.findings_status.setObjectName("onset_case_findings_status")
+        self.findings_status.setWordWrap(True)
         self.role = QLineEdit()
         self.role.setPlaceholderText("your role, e.g. consultant neurophysiologist")
         self.statement = QLineEdit()
@@ -2287,6 +2303,15 @@ class ReportPage(QWidget):
                              "numbers and the names you type."))
         box.addLayout(deid_row)
         box.addWidget(self.found)
+        findings_row = QHBoxLayout()
+        findings_row.addWidget(self.draft_button)
+        findings_row.addWidget(self.save_findings_button)
+        findings_row.addWidget(self.findings_status, 1)
+        box.addWidget(_muted("Findings: a few lines in your name. Drafted lines are the "
+                             "analyses' own sentences; nothing is written for you beyond "
+                             "them."))
+        box.addWidget(self.findings_text)
+        box.addLayout(findings_row)
         box.addWidget(_muted("A sign-off is for the content as it is now — every result, "
                              "setting, contact position and zone the report draws on. Change "
                              "any of them and it is superseded."))
@@ -2309,6 +2334,7 @@ class ReportPage(QWidget):
         ready = all(ok for _w, ok, _d in rows)
         self.produce_button.setEnabled(ready)
         self.sign_button.setText(f"Sign off as {self.window_.reader() or '…'}")
+        self._show_findings()
         status = signoff_status(case)
         self.signoffs.setRowCount(len(status))
         for r, s in enumerate(status):
@@ -2358,6 +2384,53 @@ class ReportPage(QWidget):
         self.check()
         self.changed.emit()
         return changed
+
+    def draft_findings(self) -> list[dict]:
+        """Put the draft in the editor. Nothing is saved until Save."""
+        from onset_review import casedraft
+
+        lines = casedraft.draft(self.window_.case)
+        self.findings_text.setPlainText("\n".join(entry["text"] for entry in lines))
+        # Unsaved, like typed text: a refresh must not put the saved text back.
+        self.findings_text.document().setModified(True)
+        self.findings_status.setText(f"{len(lines)} line(s) drafted from the results; "
+                                     "not saved yet.")
+        return lines
+
+    def save_findings(self) -> dict | None:
+        from onset_review import casedraft
+
+        try:
+            record = casedraft.save(self.window_.case, self.findings_text.toPlainText(),
+                                    self.window_.reader())
+        except ValueError as error:
+            QMessageBox.warning(self, "Save the findings", str(error))
+            return None
+        self.findings_text.document().setModified(False)
+        self.refresh()
+        self.changed.emit()
+        return record
+
+    def _show_findings(self) -> None:
+        from onset_review import casedraft
+
+        record = casedraft.load(self.window_.case)
+        saved = "\n".join(entry["text"] for entry in record["lines"])
+        if casedraft.lines_of(self.findings_text.toPlainText()) != casedraft.lines_of(saved) \
+                and not self.findings_text.document().isModified():
+            self.findings_text.setPlainText(saved)
+        if not record["lines"]:
+            self.findings_status.setText("No findings saved; the report has no Findings "
+                                         "section.")
+            return
+        quoted = sum(1 for entry in record["lines"] if entry.get("source"))
+        old = casedraft.stale(self.window_.case, record)
+        text = (f"Saved: {quoted} line(s) quoted from the results, "
+                f"{len(record['lines']) - quoted} in your own words.")
+        if old:
+            text += (f" {len(old)} quoted line(s) are from results that have since changed: "
+                     "draft again, or rewrite them as your own.")
+        self.findings_status.setText(text)
 
     def sign(self) -> dict | None:
         from onset_review.casereport import sign_off
