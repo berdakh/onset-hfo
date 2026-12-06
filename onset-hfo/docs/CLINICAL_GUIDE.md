@@ -2037,6 +2037,42 @@ marked "dry run — not a clinical sign-off". No person reviewed the
 detections. It shows the path works end to end; it says nothing of whether
 the findings are right. That is what the studies are for.
 
+**Preparing a case overnight.** Four of the steps involve no judgement once
+the case is set up: drawing the overview, choosing segments by the rule,
+and running the interictal and ictal analyses. They can be run with nobody at
+the window, so the case is analysed when you open it:
+
+```bash
+python -m onset_hfo.case prep /data/cases/P017
+# with the night's new files, converted first:
+python -m onset_hfo.case prep /data/cases/P017 --files night3.edf --all-as seeg --mains 50
+```
+
+It writes a brief, `derivatives/onset/prep/run-…/brief.md`: what was run,
+what could not be, what each analysis measured (its own sentence, beside the
+folder its numbers are in), and what is waiting for you. What it will not do:
+
+- **It ticks no step.** Channels, Annotate and Review stay as you left them,
+  and a report is no closer to being producible. The brief lists what a
+  report still waits for.
+- **It changes no rule.** With no sleep scored the default rule finds no
+  segment, and the interictal analysis waits for you to score sleep. Pass
+  `--any-stage-if-unscored` to take segments from any time until then; the
+  brief says that was asked for, and the next prep goes back to choosing by
+  stage once sleep is marked.
+- **It does nothing when nothing changed.** The recordings, channel tables,
+  marks, analysis settings and rule are checksummed, and a prep whose inputs
+  match the last one returns that one. This matters beyond speed: a new
+  analysis changes what a report rests on and so voids sign-offs made on the
+  old one. Scheduling it nightly is therefore safe; only a new file, a new
+  mark or a changed setting makes it run. `--force` runs it regardless.
+
+The log records each analysis as usual and then one entry, by `case prep
+(unattended)`, naming the brief. A step that fails is at the top of the brief
+with its error, and the steps that do not depend on it still run. The brief
+is of the moment it was written; the Report step's checklist is the live
+answer to what remains.
+
 ## 6. What this has actually been measured to do
 
 Cohort figures from [`EVALUATION.md`](EVALUATION.md), 20 patients, against the

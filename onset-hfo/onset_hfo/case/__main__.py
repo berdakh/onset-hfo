@@ -3,6 +3,13 @@
     python -m onset_hfo.case new  /data/cases/P017 P017
     python -m onset_hfo.case convert /data/cases/P017 night1.edf night2.edf --all-as seeg --mains 50
     python -m onset_hfo.case list /data/cases/P017
+    python -m onset_hfo.case prep /data/cases/P017
+
+`prep` runs every step that needs no judgement (overview, segments by the
+case's rule, the interictal and ictal analyses), ticks none of them, and
+writes a brief of what ran and what waits for a reader
+(`onset_review.caseprep`). It does nothing when no input has changed since
+the last one, so it can be scheduled nightly.
 
 `convert` types every channel the file calls EEG, SEEG or ECoG as `--all-as`
 (names like ECG*, EMG*, EOG*, DC*, TRIG* keep the batch rule's types), the
@@ -48,6 +55,20 @@ def main(argv=None) -> int:
     conv.add_argument("--bad", default="", help="comma-separated contacts known bad")
     listing = sub.add_parser("list", help="what a case holds")
     listing.add_argument("folder")
+    prep = sub.add_parser("prep", help="run the steps that need no judgement, unattended, "
+                                       "and write a brief of what waits for a reader")
+    prep.add_argument("folder")
+    prep.add_argument("--files", nargs="*", default=[],
+                      help="clinical files to convert first (needs --all-as and --mains)")
+    prep.add_argument("--all-as", choices=("seeg", "ecog"), default="")
+    prep.add_argument("--mains", type=float, choices=(50.0, 60.0), default=None)
+    prep.add_argument("--bad", default="", help="comma-separated contacts known bad")
+    prep.add_argument("--any-stage-if-unscored", action="store_true",
+                      help="with no sleep scored, take segments from any time (the "
+                           "brief says so) rather than wait for sleep to be marked")
+    prep.add_argument("--skip-ictal", action="store_true")
+    prep.add_argument("--force", action="store_true",
+                      help="run even when nothing has changed since the last prep")
     args = parser.parse_args(argv)
 
     if args.command == "new":
@@ -55,6 +76,8 @@ def main(argv=None) -> int:
         print(f"case {case.case_id} at {case.root}")
         return 0
     case = Case.open(args.folder)
+    if args.command == "prep":
+        return _prep(case, args)
     if args.command == "list":
         print(f"case {case.case_id}: {len(case.recordings)} recording(s)")
         for rec in case.recordings:
@@ -79,6 +102,30 @@ def main(argv=None) -> int:
             failed += 1
             print(f"{path}: not converted: {error}", file=sys.stderr)
     return 1 if failed else 0
+
+
+def _prep(case, args) -> int:
+    from onset_review.caseprep import prepare_case
+
+    if args.files and (not args.all_as or args.mains is None):
+        print("--files needs --all-as and --mains", file=sys.stderr)
+        return 2
+    result = prepare_case(
+        case, files=args.files, all_as=args.all_as, mains=args.mains,
+        bad=[b.strip() for b in args.bad.split(",") if b.strip()],
+        any_stage_if_unscored=args.any_stage_if_unscored, with_ictal=not args.skip_ictal,
+        force=args.force,
+        progress=lambda fraction, message: print(f"  {fraction:4.0%}  {message}",
+                                                 file=sys.stderr))
+    if result.unchanged:
+        print(f"case {case.case_id}: nothing has changed since the prep of {result.when}; "
+              f"its brief is {result.folder / 'brief.md'}")
+    else:
+        print(f"case {case.case_id}: brief written to {result.folder / 'brief.md'}")
+    for step in result.steps:
+        print(f"  {step.status:8s} {step.title}: {step.detail}")
+    print(f"  {len(result.for_reader)} thing(s) waiting for a reader")
+    return 1 if result.failed else 0
 
 
 if __name__ == "__main__":

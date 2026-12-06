@@ -464,6 +464,11 @@ BIDS-iEEG, the open standard, with every change kept in an audit log.
 3. **Sign off.** Each reviewer signs the content they approve. The log is
    chained, so a later change to anything signed shows.
 
+The steps that need no judgement (overview, segments, both analyses) can be
+run unattended, overnight: `python -m onset_hfo.case prep /path/to/case`. It
+ticks no step and writes a brief of what ran and what waits for you
+([how](CLINICAL_GUIDE.md#5a-a-case-one-patients-recordings-step-by-step)).
+
 ![The case report](images/onset-review-case-report-page1.png)
 
 **Read more:** [a case, step by step](CLINICAL_GUIDE.md#5a-a-case-one-patients-recordings-step-by-step);

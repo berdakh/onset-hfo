@@ -7,5 +7,6 @@ formats, marks, and an overview. Qt-free.
 * `model` -- the case itself: recordings, steps, audit log;
 * `overview` -- hours at a glance, sampled.
 
-``python -m onset_hfo.case`` converts from the terminal.
+``python -m onset_hfo.case`` converts from the terminal, and its ``prep``
+prepares a case unattended (`onset_review.caseprep`).
 """
