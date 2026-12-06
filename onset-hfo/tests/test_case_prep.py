@@ -109,7 +109,13 @@ def test_a_prep_runs_the_steps_and_quotes_the_analyses(case):
 
     assert [(s.key, s.status) for s in result.steps] == [
         ("overview", DONE), ("segments", DONE), ("interictal", DONE), ("ictal", SKIPPED),
-        ("readiness", DONE)]
+        ("readiness", DONE), ("skeptic", DONE)]
+    # One segment cannot be checked against itself, and the brief says so.
+    assert result.held == [{"what": "Interictal", "outcome": "could not be checked",
+                            "sentence": "Only one segment was analysed (3 minutes), so none "
+                                        "could be left out: the finding rests on that one "
+                                        "stretch."}]
+    assert "## How it holds up" in (result.folder / "brief.md").read_text()
     assert "no seizure is marked" in _step(result, "ictal").detail
     assert said == sorted(said) and said[-1] == 1.0, "progress only goes forward"
 

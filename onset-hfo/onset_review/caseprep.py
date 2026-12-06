@@ -104,6 +104,9 @@ class PrepResult:
     steps: list = field(default_factory=list)
     #: What was measured, in the analyses' own words: {what, statement, folder}.
     measured: list = field(default_factory=list)
+    #: How each finding holds up with part of the data left out
+    #: (`caseskeptic`): {what, outcome, sentence}.
+    held: list = field(default_factory=list)
     #: What only a reader can settle, one sentence each.
     for_reader: list = field(default_factory=list)
     rule: str = ""
@@ -119,7 +122,8 @@ class PrepResult:
         return {"schema": 1, "case": self.case_id, "when": self.when,
                 "version": PIPELINE_VERSION, "by": PREPARED_BY,
                 "steps": [step.to_json() for step in self.steps],
-                "measured": list(self.measured), "for_reader": list(self.for_reader),
+                "measured": list(self.measured), "held": list(self.held),
+                "for_reader": list(self.for_reader),
                 "rule": self.rule, "fingerprint": self.fingerprint}
 
     def brief(self) -> str:
@@ -141,6 +145,13 @@ class PrepResult:
             lines += ["## What it measured", ""]
             for item in self.measured:
                 lines += [f"**{item['what']}** (`{item['folder']}`)", "", item["statement"], ""]
+        if self.held:
+            from onset_review.caseskeptic import NOTE
+
+            lines += ["## How it holds up", ""]
+            lines += [f"- **{item['what']}, {item['outcome']}:** {item['sentence']}"
+                      for item in self.held]
+            lines += ["", NOTE, ""]
         lines += ["## Waiting for a reader", ""]
         lines += [f"- {text}" for text in self.for_reader] or \
             ["- Nothing the prep can see. The detections are still unreviewed until "
@@ -378,6 +389,20 @@ def prepare_case(case, files=(), all_as: str = "", mains: float | None = None, b
     say(0.96, "Checking what a report still waits for")
     attempt("readiness", "Report readiness", standing)
 
+    # -- 6b. how the findings hold up with part of the data left out -----------------
+    held: list[dict] = []
+
+    def hold_up():
+        from onset_review.caseskeptic import checks
+
+        found = checks(case)
+        held.extend({"what": c.what, "outcome": c.outcome, "sentence": c.sentence}
+                    for c in found)
+        return (DONE if found else SKIPPED), (
+            f"{len(found)} check(s)" if found else "no finding to check")
+
+    attempt("skeptic", "Checks of the findings", hold_up)
+
     for step in steps:
         if step.status == FAILED:
             reader.insert(0, f"{step.title} could not be run ({step.detail}). "
@@ -386,7 +411,7 @@ def prepare_case(case, files=(), all_as: str = "", mains: float | None = None, b
     # -- 7. the brief ----------------------------------------------------------------
     folder = new_run_folder(Path(case.derivatives) / "prep")
     result = PrepResult(case_id=case.case_id, when=time.strftime("%Y-%m-%d %H:%M"),
-                        folder=folder, steps=steps, measured=measured,
+                        folder=folder, steps=steps, measured=measured, held=held,
                         for_reader=list(dict.fromkeys(reader)),
                         rule=chosen["rule"].describe(), fingerprint=mark)
     (folder / "brief.md").write_text(result.brief(), encoding="utf-8")
@@ -456,7 +481,7 @@ def latest_prep(case) -> PrepResult | None:
             folder=run, steps=[PrepStep(**{k: step.get(k, "") for k in
                                            ("key", "title", "status", "detail")})
                                for step in data.get("steps", [])],
-            measured=list(data.get("measured", [])),
+            measured=list(data.get("measured", [])), held=list(data.get("held", [])),
             for_reader=list(data.get("for_reader", [])), rule=str(data.get("rule", "")),
             fingerprint=str(data.get("fingerprint", "")))
     return None

@@ -85,8 +85,13 @@ def test_every_drafted_line_is_quoted_and_has_its_source(case):
     assert "No interictal analysis has been run." in texts
     quoted = next(entry for entry in lines if entry["text"].startswith("Ictal onset: "))
     assert quoted["text"] == "Ictal onset: " + " ".join(ictal.statement().split())
-    assert quoted["source"] == f"derivatives/onset/ictal/{ictal.folder.name}/index.tsv"
+    assert quoted["source"] == f"derivatives/onset/ictal/{ictal.folder.name}/combined.tsv"
+    assert (case.root / quoted["source"]).exists(), "the source is a file that is there"
     assert (case.root / quoted["source"]).parent == ictal.folder
+    checked = next(entry for entry in lines if entry["text"].startswith("Ictal onset, checked: "))
+    assert "With each of the 2 seizures left out in turn" in checked["text"]
+    assert (case.root / checked["source"]).name == "per_seizure.tsv"
+    assert (case.root / checked["source"]).exists()
     assert all(entry["source"] for entry in lines), "no drafted line is without a source"
     assert casedraft.draft(case) == lines, "the same results give the same draft"
 
@@ -255,3 +260,28 @@ def test_the_terminal_prints_the_draft_and_saves_it_when_asked(case, capsys):
     assert casedraft.load(case)["lines"] == [], "printing saves nothing"
     assert main(["draft", str(case.root), "--save-as", "dr reader"]) == 0
     assert [e["text"] for e in casedraft.load(case)["lines"]] == [e["text"] for e in lines]
+
+
+def test_the_checks_are_in_the_report_and_the_terminal_and_write_nothing(case, capsys):
+    from onset_hfo.case.__main__ import main
+    from onset_review import caseskeptic
+
+    before = casereport.fingerprint(case)
+    files = sorted(str(p) for p in case.root.rglob("*") if p.is_file())
+    found = caseskeptic.checks(case)
+    assert [(c.what, c.key) for c in found] == [("Ictal onset", "seizures")]
+    assert (case.root / found[0].source).exists()
+    assert casereport.fingerprint(case) == before
+    assert sorted(str(p) for p in case.root.rglob("*") if p.is_file()) == files, \
+        "a check writes nothing"
+
+    text = casereport.produce(case, "dr test").html.read_text()
+    assert text.index("<h2>Summary</h2>") < text.index("<h2>How the findings hold up</h2>") \
+        < text.index("<h2>Recordings</h2>")
+    assert casereport._esc(found[0].sentence) in text
+    assert casereport._esc(caseskeptic.NOTE) in text
+
+    assert main(["check", str(case.root)]) == 0
+    out = capsys.readouterr().out
+    assert f"Ictal onset, {found[0].outcome}: {found[0].sentence}" in out
+    assert caseskeptic.NOTE in out
