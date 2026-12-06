@@ -435,6 +435,36 @@ of the events in the list. Nothing is kept twice:
 the verdicts go through the list and are saved as they are given, and leaving
 review mode leaves the list, the trace and the event view where you stopped.
 
+**Order: to settle.** Press `O` a second time and the events come in the
+order that answers *which channel has the most real events* soonest. A
+channel's confirmed count can never be less than what you have confirmed on
+it, nor more than that plus what you have not yet judged. So a channel whose
+every unjudged event being real would still leave it behind another's
+confirmed count cannot end up the busiest, and its events move to the end.
+The channels that could still be busiest come first, the one that could
+reach highest first of all, and the channel you are in the middle of stays
+put while it is still in the running. The line under the event says where
+you stand, in counts:
+
+> 2 channels could still have the most confirmed events (AD1-AD2, HP3-HP4),
+> with 74 unjudged event(s) on them. The other 5 unjudged event(s) cannot
+> change which leads.
+
+and, once it is certain:
+
+> Settled: AD1-AD2 has the most confirmed events (31 confirmed; no other
+> channel can reach more than 30); the 54 unjudged event(s) cannot change
+> that.
+
+Three things it is not. It is not a prediction: nothing assumes the events
+you have not read resemble the ones you have, which is why it settles a few
+verdicts later than a guess would. It is not a confirmed rate: that is still
+offered only for a channel judged in full. And it answers the one question
+the headline states, the busiest channel, among the events in the list as you
+have filtered it. An event marked unsure counts as judged and not as
+confirmed. You may go on reading after it settles; nothing stops you, and
+the remaining verdicts are still recorded.
+
 **When one event is not enough to judge.** Look around it rather than closer:
 
 - `+` and `−` show more or less signal either side of the event (0.1 s to

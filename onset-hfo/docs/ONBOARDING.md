@@ -92,7 +92,7 @@ For the research framing rather than the code, read
 | `notebooks/` | nine notebooks, each with a Colab badge; 06 and 08 need a GPU runtime |
 | `scripts/` | studies too long for a test: the model ladder, the sub-population screen, the multiplier ablation |
 | `app/` | the no-install demo: a Streamlit site over the committed results (`app/README.md`) |
-| `tests/` | 84 files, 1,854 tests, all offline. Without the `review` extra the desktop's skip: CI's test job runs 1,472 and skips 73 |
+| `tests/` | 85 files, 1,870 tests, all offline. Without the `review` extra the desktop's skip: CI's test job runs 1,487 and skips 74 |
 | `paper/` | **the preprint — untracked on purpose. Never commit it.** |
 
 ### `onset_hfo/` — the modules worth knowing first
