@@ -2130,6 +2130,39 @@ with its error, and the steps that do not depend on it still run. The brief
 is of the moment it was written; the Report step's checklist is the live
 answer to what remains.
 
+**Asking about the case.** *Ask about this case…*, under the steps, opens a
+window with one line for a question and the answer beneath it in type large
+enough for a meeting's screen. It answers from the case's saved results:
+the recordings, the pooled interictal analysis, the ictal onset analysis, how
+each finding holds up, the agreement with a marked zone, what a report still
+waits for, and the saved findings. From a terminal:
+
+```bash
+python -m onset_hfo.case ask /data/cases/P017 "Did the leading channel hold in every segment?"
+```
+
+What makes it safe to put on a screen in front of a team:
+
+- **It only reads.** It cannot run an analysis, change a file, tick a step
+  or write a finding, and asking is not logged as work on the case.
+- **Some questions are refused before any model sees them:** what should be
+  done, a diagnosis, where seizures start, another patient.
+- **Every answer is checked before it is shown.** Each number must be in the
+  results it was given; each channel named must be one this case holds;
+  nothing may say what should be done, or speak of an onset zone other than
+  the contacts a clinician marked. An answer that fails is sent back once
+  with what was wrong. If it fails again the window says **Not answered** and
+  why, and the failed text is not shown.
+- **What an answer rests on is listed under it**, by the software, not by
+  the model.
+
+Which model answers is the one the desktop assistant is set up for. With
+none, the window says so and quotes the analyses' own sentences for what you
+asked about, which is less fluent and cannot be wrong in a new way. The
+checks catch invented numbers, channels and advice; they do not catch an
+answer that is true but beside the point, or one that leaves out the caveat
+that matters. Read the answer against the report, not in place of it.
+
 **How the findings hold up.** Before a finding is repeated, the application
 asks whether it depends on one piece of the data. It leaves each segment out
 in turn and pools the rest, then each recording, then compares the first

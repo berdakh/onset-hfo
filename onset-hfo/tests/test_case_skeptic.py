@@ -153,6 +153,16 @@ def test_each_seizure_is_left_out_in_turn():
                               "the highest median index in 2 of 3. It did not without sz-01 "
                               "(LA2 highest).")
 
+    # A tie at the top is not another channel taking the lead: `combine`
+    # orders ties by name, and LA1 comes before LA2 in the alphabet only.
+    # Without sz-02 both channels have a median of 0.9.
+    (check,) = caseskeptic.ictal_checks(_ictal(
+        {"sz-01": {"LA1": 1.0, "LA2": 1.0}, "sz-02": {"LA1": 0.5, "LA2": 1.0},
+         "sz-03": {"LA1": 0.8, "LA2": 0.8}}))
+    assert check.outcome == HELD and check.sentence == (
+        "With each of the 3 seizures left out in turn, LA2 still had the highest median "
+        "index in 3 of 3. In 1 of those it was level with another channel (LA1).")
+
     (single,) = caseskeptic.ictal_checks(_ictal({"sz-01": {"LA1": 0.9, "LA2": 0.2}}))
     assert single.outcome == NOT_POSSIBLE and "rests on that one seizure" in single.sentence
     flat = _ictal({"sz-01": {"LA1": 0.0}, "sz-02": {"LA1": 0.0}})
