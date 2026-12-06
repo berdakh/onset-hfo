@@ -11,8 +11,9 @@ This module drafts that paragraph and keeps track of whose each line is.
 
 **Every drafted line is quoted, not composed.** A line is the analysis's own
 sentence (`InterictalResult.statement`, `IctalResult.statement`,
-`casemap.statement`), a count read off the case, or a caveat the analysis
-itself attached -- each with the file it came from. Nothing is computed
+`casemap.statement`), a count read off the case, a caveat the analysis
+itself attached, or what a check of the finding found (`caseskeptic`) --
+each with the file it came from. Nothing is computed
 here, no model writes anything, and a draft made twice from the same results
 is the same text.
 
@@ -102,9 +103,17 @@ def draft(case) -> list[dict]:
     else:
         add("No interictal analysis has been run.", "case.json")
     if ictal is not None:
-        add(f"Ictal onset: {ictal.statement()}", f"{_relative(case, ictal.folder)}/index.tsv")
+        add(f"Ictal onset: {ictal.statement()}",
+            f"{_relative(case, ictal.folder)}/combined.tsv")
     else:
         add("No ictal onset analysis has been run.", "case.json")
+
+    # How each finding holds up with part of the data left out
+    # (`caseskeptic`): counts, recomputed from the results' own tables.
+    from onset_review.caseskeptic import checks
+
+    for check in checks(case):
+        add(f"{check.what}, checked: {check.sentence}", check.source)
 
     table = combined_table(case)
     if len(table):

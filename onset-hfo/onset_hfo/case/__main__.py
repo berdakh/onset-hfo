@@ -5,6 +5,7 @@
     python -m onset_hfo.case list /data/cases/P017
     python -m onset_hfo.case prep /data/cases/P017
     python -m onset_hfo.case draft /data/cases/P017
+    python -m onset_hfo.case check /data/cases/P017
 
 `prep` runs every step that needs no judgement (overview, segments by the
 case's rule, the interictal and ictal analyses), ticks none of them, and
@@ -68,6 +69,9 @@ def main(argv=None) -> int:
                       help="with no sleep scored, take segments from any time (the "
                            "brief says so) rather than wait for sleep to be marked")
     prep.add_argument("--skip-ictal", action="store_true")
+    checking = sub.add_parser("check", help="how the findings hold up with each segment, "
+                                            "recording or seizure left out in turn")
+    checking.add_argument("folder")
     drafting = sub.add_parser("draft", help="print the findings as they would be drafted "
                                             "from the results, each line with its source")
     drafting.add_argument("folder")
@@ -84,6 +88,14 @@ def main(argv=None) -> int:
     case = Case.open(args.folder)
     if args.command == "prep":
         return _prep(case, args)
+    if args.command == "check":
+        from onset_review import caseskeptic
+
+        found = caseskeptic.checks(case)
+        for check in found:
+            print(f"{check.what}, {check.outcome}: {check.sentence}\n    [{check.source}]")
+        print(caseskeptic.NOTE if found else "No finding to check: run an analysis first.")
+        return 0
     if args.command == "draft":
         from onset_review import casedraft
 

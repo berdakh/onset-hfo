@@ -303,6 +303,17 @@ def build_html(case, version: int, folder: Path, by: str) -> str:
                  (_esc(", ".join(zone)) + f" (by {_esc(case.zones['soz'].get('by'))})"
                   if zone else "none marked") + ".</p>")
 
+    # How the findings hold up with part of the data left out.
+    from onset_review import caseskeptic
+
+    held = caseskeptic.checks(case)
+    if held:
+        parts.append("<h2>How the findings hold up</h2>")
+        parts.append(_table([{"what": c.what, "outcome": c.outcome, "sentence": c.sentence}
+                             for c in held],
+                            [("what", "Finding"), ("outcome", "Check"), ("sentence", "")]))
+        parts.append(f"<p class='small'>{_esc(caseskeptic.NOTE)}</p>")
+
     # The reader's findings, line by line with whose each is.
     from onset_review import casedraft
 

@@ -2130,6 +2130,25 @@ with its error, and the steps that do not depend on it still run. The brief
 is of the moment it was written; the Report step's checklist is the live
 answer to what remains.
 
+**How the findings hold up.** Before a finding is repeated, the application
+asks whether it depends on one piece of the data. It leaves each segment out
+in turn and pools the rest, then each recording, then compares the first
+half of the segments with the second, and counts how many of the busiest
+channel's events came from a single segment; for seizures it leaves each one
+out in turn. Nothing is detected again: the analyses kept every segment's
+and seizure's figures, and the check re-pools them with the same arithmetic,
+in milliseconds. Each answer is a sentence of counts, for instance *"With
+each of the 6 segments left out in turn, AD1-AD2 was still the busiest
+channel in 5 of 6. It was not without seg-03 (HP3-HP4 led)."* They are in the
+report under *How the findings hold up*, in the overnight brief, among the
+drafted findings, and from a terminal:
+`python -m onset_hfo.case check /data/cases/P017`.
+
+Read them for what they are. With one segment or one seizure there is
+nothing to leave out, and the check says the finding rests on that one. They
+do not try another threshold or detector. And a finding that holds every
+check is stable, which is not the same as right.
+
 **The findings, in your name.** The Report step has a Findings box: a few
 lines saying what was recorded, what was found and what limits it. *Draft from
 the results* fills it with the analyses' own sentences (the interictal and
