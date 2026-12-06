@@ -545,6 +545,57 @@ def test_review_mode_reads_to_settle_the_busiest_channel(qapp, opened):
     again = _pages.open_review_mode(full_screen=False)
     try:
         assert events.order() == "queue", "the order is remembered"
-        assert again.toggle_order() == "time", "O goes round: time, channel, to settle"
+        assert again.toggle_order() == "doubt"
+        assert again.toggle_order() == "time", \
+            "O goes round: time, channel, to settle, least certain"
     finally:
         again.close()
+
+
+def test_review_mode_reads_the_least_certain_first_and_shows_no_figure(qapp, opened):
+    """Order: least certain. Until there are verdicts of both kinds the list
+    stays in time order and says why; then the unjudged events the reader's
+    own verdicts leave least certain come first, each verdict moves to the
+    top of what is left, and no figure for an event reaches the screen."""
+    from onset_review import eventdoubt
+
+    events = opened.parts.panels["events"]
+    session = opened.parts.session
+    session.read.reader = "dr test"
+    _pages, mode = _mode(qapp, opened)
+    try:
+        assert mode.set_order("doubt") == "doubt"
+        assert mode.buttons["Order: by time"].text() == "Order: least certain"
+        assert "needs at least 8 events judged real and 8 judged not real" in mode.scope.text()
+        times = [events.model.row_value(r, "t_local") for r in range(events.model.rowCount())]
+        assert times == sorted(times), "by time until there is something to go by"
+
+        # A reader with a rule the measurements can see: real when the event
+        # stands well out of the background.
+        table = events._all[events._all["accepted"]]
+        cut = float(table["prominence_db"].median())
+        stood_out = dict(zip(table["key"].astype(str), table["prominence_db"] > cut,
+                             strict=True))
+        for _ in range(60):
+            mode.judge("agree" if stood_out[events.selected_key()] else "disagree")
+        state = events.doubt()
+        assert state.usable and state.matched > state.baseline
+        text = mode.scope.text()
+        assert "Least certain first, going by your own verdicts in this recording" in text
+        assert f"matched {state.matched} of {state.checked}" in text
+        assert "%" not in text and "probab" not in text.lower()
+        assert "%" not in mode.where.text() and "%" not in mode.verdict.text()
+
+        # The list: unjudged first, least certain at the top; judged after.
+        keys = [str(events.model.row_value(r, "key")) for r in range(events.model.rowCount())]
+        verdict_of = session.read.verdict_of
+        n_left = sum(1 for key in keys if not verdict_of(key))
+        assert all(not verdict_of(key) for key in keys[:n_left])
+        assert all(verdict_of(key) for key in keys[n_left:])
+        doubts = [round(state.doubt[key], 6) for key in keys[:n_left]]
+        assert doubts == sorted(doubts, reverse=True)
+        assert events.selected_key() == keys[0], "a verdict moves to the least certain left"
+        assert set(session.read.events) == set(keys[n_left:]), "nothing judged but by the reader"
+        assert "onset_review.eventdoubt" in eventdoubt.__name__
+    finally:
+        mode.close()

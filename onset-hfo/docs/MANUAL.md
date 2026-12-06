@@ -200,7 +200,9 @@ onset-hfo fetch --subject sub-01 --t-start 0 --t-stop 60
    through, one or several, or the busiest ones at a click, and remembers
    them for the recording; **O** goes channel by channel instead of by time, and pressed
    again *to settle*: the channels that could still have the most confirmed events
-   first, with a line saying when no verdict left can change which does. Unsure? **C** shows the
+   first, with a line saying when no verdict left can change which does; and once more
+   for the events your own verdicts leave *least certain* first (it shows no figure for
+   any event). Unsure? **C** shows the
    neighbouring contacts and the seconds around the event, with every
    detection boxed and a count of channels that had one at the same moment;
    **K** shows the two contacts of a bipolar channel; **T** takes the full

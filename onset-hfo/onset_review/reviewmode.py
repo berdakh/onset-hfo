@@ -26,7 +26,9 @@ channel, the busiest first and each channel in time, instead of every
 channel's events by time; pressed again it goes *to settle*: the channels
 that could still have the most confirmed events first, with a line saying
 how many could and when no verdict left can change which does
-(`onset_review.reviewqueue`).
+(`onset_review.reviewqueue`). A fourth press puts the events the reader's
+own verdicts leave *least certain* first (`onset_review.eventdoubt`), which
+orders the list and shows no figure for any event.
 
 **When one event is not enough.** A reader who is unsure needs what is around
 the event, not a closer look at it. `+` and `-` widen and narrow the seconds
@@ -90,11 +92,12 @@ GAIN_STEP = 1.5
 REMEMBERED_WINDOWS = 100
 #: The order button's text, by the order it would show.
 ORDER_TEXT = {"time": "Order: by time", "channel": "Order: by channel",
-              "queue": "Order: to settle"}
+              "queue": "Order: to settle", "doubt": "Order: least certain"}
 
 #: How the scope line names each order.
 ORDER_PHRASE = {"time": "in time order", "channel": "channel by channel",
-                "queue": "the channels that could still be busiest first"}
+                "queue": "the channels that could still be busiest first",
+                "doubt": "the least certain first"}
 
 
 def _prefs_file():
@@ -519,8 +522,9 @@ class ReviewMode(QDialog):
         return chosen
 
     def toggle_order(self) -> str:
-        """By time, channel by channel, or the channels that could still be
-        busiest first; the event shown stays shown."""
+        """By time, channel by channel, the channels that could still be
+        busiest first, or the least certain first; the event shown stays
+        shown."""
         orders = self.events.ORDERS
         return self.set_order(orders[(orders.index(self.events.order()) + 1) % len(orders)])
 
@@ -715,6 +719,9 @@ class ReviewMode(QDialog):
         if events.order() == "queue":
             # Counts and what they bound, never a prediction: see reviewqueue.
             scope += f". {events.standing().sentence()}"
+        elif events.order() == "doubt":
+            # How the order was arrived at; never a figure for this event.
+            scope += f". {events.doubt().sentence()}"
         self.scope.setText(scope)
         done = self.judged_count()
         self.bar.setMaximum(max(total, 1))
