@@ -631,8 +631,10 @@ class EventsPanel(QWidget):
     #: The orders the list can come in (`set_order`): every event by its
     #: time; channel by channel in the ranking's order, each in time; or as a
     #: queue, the channels that could still have the most confirmed events
-    #: first (`onset_review.reviewqueue`), each in time.
-    ORDERS = ("time", "channel", "queue")
+    #: first (`onset_review.reviewqueue`), each in time; or the unjudged
+    #: events the reader's own verdicts leave least certain first
+    #: (`onset_review.eventdoubt`).
+    ORDERS = ("time", "channel", "queue", "doubt")
 
     def __init__(self, session: ReviewSession, parent=None):
         super().__init__(parent)
@@ -644,6 +646,8 @@ class EventsPanel(QWidget):
         #: The channel being read, which the queue keeps first while it
         #: could still lead (`reviewqueue.channel_order`).
         self._reading = ""
+        #: The last fit of the reader's verdicts, for the "doubt" order.
+        self._doubt = None
 
         self.kind = QComboBox()
         self.kind.addItems(["All kinds", "Ripples only", "Fast ripples only",
@@ -809,11 +813,16 @@ class EventsPanel(QWidget):
         row = self.view.selectionModel().selectedRows()[0].row()
         self._reading = str(self.model.row_value(row, "channel") or "")
         self.refilter(keep_row=row)
-        if self._order == "queue":
-            # A verdict can reorder the channels, so the row it was on is
-            # not where the event is any more.
+        if self._order in ("queue", "doubt"):
+            # A verdict can reorder the list, so the row it was on is not
+            # where the event is any more.
             self.select_key(key)
-            if advance and not self.step_unjudged(+1):
+            if advance and self._order == "doubt" and self.doubt().usable:
+                # The top of the list is the least certain event left.
+                self.view.clearSelection()
+                if not self.step_unjudged(+1):
+                    self.select_key(key)
+            elif advance and not self.step_unjudged(+1):
                 self.view.clearSelection()
                 if not self.step_unjudged(+1):
                     self.select_key(key)        # nothing left to judge
@@ -883,6 +892,18 @@ class EventsPanel(QWidget):
             frame = (frame.assign(_rank=frame["channel"].map(rank).fillna(len(rank)))
                           .sort_values(["_rank", "t_local"], kind="stable")
                           .drop(columns="_rank"))
+        elif self._order == "doubt" and len(frame):
+            from onset_review import eventdoubt
+
+            verdict_of = self._session.read.verdict_of
+            # Fitted on every judged event of the recording, whatever the
+            # filters; only the list as filtered is put in its order.
+            accepted = self._all[self._all["accepted"]]
+            self._doubt = eventdoubt.fit(accepted, verdict_of)
+            place = {key: i for i, key in enumerate(
+                eventdoubt.order_keys(frame, verdict_of, self._doubt))}
+            frame = (frame.assign(_rank=frame["key"].astype(str).map(place))
+                          .sort_values("_rank", kind="stable").drop(columns="_rank"))
         # `_shown` is the filtered frame in its natural order, which the
         # progress figures count over; the model may hold it in a different
         # order once the reader has clicked a header, which is why a row is
@@ -1012,6 +1033,16 @@ class EventsPanel(QWidget):
     def order(self) -> str:
         return self._order
 
+    def doubt(self):
+        """The fit behind the "doubt" order (`eventdoubt.Doubt`), made when
+        the list was last put in that order; fitted now if it never was."""
+        from onset_review import eventdoubt
+
+        if self._doubt is None:
+            accepted = self._all[self._all["accepted"]] if len(self._all) else self._all
+            self._doubt = eventdoubt.fit(accepted, self._session.read.verdict_of)
+        return self._doubt
+
     def standing(self, frame=None):
         """Where the reading stands on which channel has the most confirmed
         events, over the list as it is filtered (`reviewqueue.Standing`)."""
@@ -1029,7 +1060,7 @@ class EventsPanel(QWidget):
             raise ValueError(f"no order {order!r}; one of {self.ORDERS}")
         key = self.selected_key()
         self._order = order
-        if order in ("channel", "queue"):
+        if order in ("channel", "queue", "doubt"):
             # No column holds this order, so no arrow; and the model must
             # stop re-sorting by the last header it was sorted by.
             self.view.horizontalHeader().setSortIndicator(-1, Qt.AscendingOrder)

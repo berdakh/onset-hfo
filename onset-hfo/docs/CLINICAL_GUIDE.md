@@ -465,6 +465,33 @@ have filtered it. An event marked unsure counts as judged and not as
 confirmed. You may go on reading after it settles; nothing stops you, and
 the remaining verdicts are still recorded.
 
+**Order: least certain.** A further press of `O` puts first the events your
+own verdicts leave least certain. Once you have judged at least 8 events real
+and 8 not real in the recording, the application fits those verdicts to the
+measurements in the events list (duration, amplitude, frequency, how far the
+event stands out of the background, cycles, whether it rides a discharge) and
+brings the unjudged events it cannot call either way to the top. Those are
+the ones where your eye is doing what the measurements cannot, and where a
+second reader is worth most. After each verdict it fits again and moves to
+the least certain event left.
+
+What it does not do matters more:
+
+- **It shows no figure for any event.** A reader shown "82 % real" before
+  deciding is no longer giving their own opinion. Only the order changes.
+- **It judges nothing.** No verdict is written from it, no event is hidden,
+  and every count, rate and report is the same with or without it.
+- **It learns from you, on this recording, only.** Nothing is shipped
+  pre-trained and nothing is carried to the next patient.
+- **It checks itself and tells you.** Your judged events are held out in
+  blocks of time, each called from the others. The line under the event gives
+  the result, for instance *"Held out in turn, the measurements matched 52 of
+  60 of them; one verdict for all would match 34."* If it does no better than
+  one verdict for all, it is not used and the list stays in time order.
+
+It does not settle the busiest channel any sooner; *to settle* is the order
+for that. Events marked unsure are left out of the fit.
+
 **When one event is not enough to judge.** Look around it rather than closer:
 
 - `+` and `−` show more or less signal either side of the event (0.1 s to
