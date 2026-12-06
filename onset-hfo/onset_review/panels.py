@@ -629,8 +629,10 @@ class EventsPanel(QWidget):
     CHOSEN = "onset-chosen-channels"
 
     #: The orders the list can come in (`set_order`): every event by its
-    #: time, or channel by channel in the ranking's order, each in time.
-    ORDERS = ("time", "channel")
+    #: time; channel by channel in the ranking's order, each in time; or as a
+    #: queue, the channels that could still have the most confirmed events
+    #: first (`onset_review.reviewqueue`), each in time.
+    ORDERS = ("time", "channel", "queue")
 
     def __init__(self, session: ReviewSession, parent=None):
         super().__init__(parent)
@@ -639,6 +641,9 @@ class EventsPanel(QWidget):
         self._shown = self._all
         self._chosen: tuple[str, ...] = ()
         self._order = "time"
+        #: The channel being read, which the queue keeps first while it
+        #: could still lead (`reviewqueue.channel_order`).
+        self._reading = ""
 
         self.kind = QComboBox()
         self.kind.addItems(["All kinds", "Ripples only", "Fast ripples only",
@@ -802,8 +807,17 @@ class EventsPanel(QWidget):
             read.clear_event(key)
         self.judged.emit(key, verdict)
         row = self.view.selectionModel().selectedRows()[0].row()
+        self._reading = str(self.model.row_value(row, "channel") or "")
         self.refilter(keep_row=row)
-        if advance:
+        if self._order == "queue":
+            # A verdict can reorder the channels, so the row it was on is
+            # not where the event is any more.
+            self.select_key(key)
+            if advance and not self.step_unjudged(+1):
+                self.view.clearSelection()
+                if not self.step_unjudged(+1):
+                    self.select_key(key)        # nothing left to judge
+        elif advance:
             self.step(+1)
         self._reflect()
         return key
@@ -858,6 +872,14 @@ class EventsPanel(QWidget):
             frame = frame[frame["with_spike"]]
         if self._order == "channel" and len(frame):
             rank = {name: i for i, name in enumerate(self.channel_names())}
+            frame = (frame.assign(_rank=frame["channel"].map(rank).fillna(len(rank)))
+                          .sort_values(["_rank", "t_local"], kind="stable")
+                          .drop(columns="_rank"))
+        elif self._order == "queue" and len(frame):
+            from onset_review import reviewqueue
+
+            names = reviewqueue.channel_order(self.standing(frame), current=self._reading)
+            rank = {name: i for i, name in enumerate(names)}
             frame = (frame.assign(_rank=frame["channel"].map(rank).fillna(len(rank)))
                           .sort_values(["_rank", "t_local"], kind="stable")
                           .drop(columns="_rank"))
@@ -990,6 +1012,16 @@ class EventsPanel(QWidget):
     def order(self) -> str:
         return self._order
 
+    def standing(self, frame=None):
+        """Where the reading stands on which channel has the most confirmed
+        events, over the list as it is filtered (`reviewqueue.Standing`)."""
+        from onset_review import reviewqueue
+
+        if frame is None:
+            frame = self._shown
+        return reviewqueue.standing(frame, self._session.read.verdict_of,
+                                    ranking=self.channel_names())
+
     def set_order(self, order: str) -> str:
         """List the events by time, or channel by channel (the ranking's
         order, each channel's in time). The selected event stays selected."""
@@ -997,7 +1029,7 @@ class EventsPanel(QWidget):
             raise ValueError(f"no order {order!r}; one of {self.ORDERS}")
         key = self.selected_key()
         self._order = order
-        if order == "channel":
+        if order in ("channel", "queue"):
             # No column holds this order, so no arrow; and the model must
             # stop re-sorting by the last header it was sorted by.
             self.view.horizontalHeader().setSortIndicator(-1, Qt.AscendingOrder)

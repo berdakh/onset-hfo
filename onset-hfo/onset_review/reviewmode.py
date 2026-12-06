@@ -23,7 +23,10 @@ narrows with it. The channels chosen are remembered for each recording and
 come back the next time review mode opens on it, unless the list has been
 narrowed some other way. **Order** (`O`) goes through the events channel by
 channel, the busiest first and each channel in time, instead of every
-channel's events by time.
+channel's events by time; pressed again it goes *to settle*: the channels
+that could still have the most confirmed events first, with a line saying
+how many could and when no verdict left can change which does
+(`onset_review.reviewqueue`).
 
 **When one event is not enough.** A reader who is unsure needs what is around
 the event, not a closer look at it. `+` and `-` widen and narrow the seconds
@@ -86,7 +89,12 @@ GAIN_STEP = 1.5
 #: Recordings whose chosen channels are remembered, the most recent kept.
 REMEMBERED_WINDOWS = 100
 #: The order button's text, by the order it would show.
-ORDER_TEXT = {"time": "Order: by time", "channel": "Order: by channel"}
+ORDER_TEXT = {"time": "Order: by time", "channel": "Order: by channel",
+              "queue": "Order: to settle"}
+
+#: How the scope line names each order.
+ORDER_PHRASE = {"time": "in time order", "channel": "channel by channel",
+                "queue": "the channels that could still be busiest first"}
 
 
 def _prefs_file():
@@ -311,6 +319,7 @@ class ReviewMode(QDialog):
         self.scope = QLabel()
         self.scope.setObjectName("onset_review_scope")
         self.scope.setStyleSheet(f"color:{tokens.text_muted};font-size:{theme.pt(9)}pt;")
+        self.scope.setWordWrap(True)      # the queue's standing is a full sentence
         self.verdict = QLabel()
         self.verdict.setObjectName("onset_review_verdict")
         self.verdict.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -510,8 +519,10 @@ class ReviewMode(QDialog):
         return chosen
 
     def toggle_order(self) -> str:
-        """By time, or channel by channel; the event shown stays shown."""
-        return self.set_order("channel" if self.events.order() == "time" else "time")
+        """By time, channel by channel, or the channels that could still be
+        busiest first; the event shown stays shown."""
+        orders = self.events.ORDERS
+        return self.set_order(orders[(orders.index(self.events.order()) + 1) % len(orders)])
 
     def set_order(self, order: str) -> str:
         events = self.events
@@ -698,9 +709,13 @@ class ReviewMode(QDialog):
             filters.append("riding a discharge")
         if events.rejected.isChecked():
             filters.append("rejected ones included")
-        order = "channel by channel" if events.order() == "channel" else "in time order"
-        self.scope.setText(f"The events list as filtered: {', '.join(filters)}; {order}"
-                           if filters else f"Every accepted event, {order}")
+        order = ORDER_PHRASE[events.order()]
+        scope = (f"The events list as filtered: {', '.join(filters)}; {order}"
+                 if filters else f"Every accepted event, {order}")
+        if events.order() == "queue":
+            # Counts and what they bound, never a prediction: see reviewqueue.
+            scope += f". {events.standing().sentence()}"
+        self.scope.setText(scope)
         done = self.judged_count()
         self.bar.setMaximum(max(total, 1))
         self.bar.setValue(done)

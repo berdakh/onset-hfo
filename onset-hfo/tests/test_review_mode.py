@@ -484,3 +484,67 @@ def test_review_mode_remembers_its_zoom_and_context_view(qapp, opened):
         assert again.context.isVisible()
     finally:
         again.close()
+
+
+def test_review_mode_reads_to_settle_the_busiest_channel(qapp, opened):
+    """Order: to settle. The channels that could still have the most
+    confirmed events come first, the line says where the reading stands in
+    counts, a verdict moves on to the next unjudged event, and once one
+    channel cannot be overtaken the line says so."""
+    events = opened.parts.panels["events"]
+    session = opened.parts.session
+    session.read.reader = "dr test"
+    _pages, mode = _mode(qapp, opened)
+    try:
+        assert mode.set_order("queue") == "queue"
+        assert mode.buttons["Order: by time"].text() == "Order: to settle"
+        state = events.standing()
+        assert not state.settled and "No event is confirmed yet" in mode.scope.text()
+        assert "the channels that could still be busiest first" in mode.scope.text()
+
+        def rows():
+            return [(events.model.row_value(r, "channel"), events.model.row_value(r, "t_local"),
+                     str(events.model.row_value(r, "key")))
+                    for r in range(events.model.rowCount())]
+
+        # Nothing is judged: every channel could lead, most events first.
+        first = [c.channel for c in state.contenders]
+        totals = {c.channel: c.total for c in state.channels}
+        assert [totals[c] for c in first] == sorted(totals.values(), reverse=True)
+        seen = list(dict.fromkeys(c for c, _, _ in rows()))
+        assert seen == first
+        for channel in seen:
+            times = [t for c, t, _ in rows() if c == channel]
+            assert times == sorted(times), channel
+
+        # Confirm the busiest channel's events until nothing can overtake it.
+        lead, runner_up = first[0], max(totals[c] for c in first[1:])
+        events.select_key(next(k for c, _, k in rows() if c == lead))
+        judged = 0
+        while not events.standing().settled:
+            assert events.model.row_value(
+                events.view.selectionModel().selectedRows()[0].row(), "channel") == lead, \
+                "the channel being read stays first while it could still lead"
+            before = events.selected_key()
+            mode.judge("agree")
+            judged += 1
+            assert events.selected_key() != before, "a verdict moves on"
+            assert not session.read.verdict_of(events.selected_key()), "to an unjudged event"
+            assert judged <= totals[lead]
+        assert judged == runner_up + 1, "settled at the first verdict that makes it certain"
+        state = events.standing()
+        assert state.leaders == (lead,)
+        text = mode.scope.text()
+        assert f"Settled: {lead} has the most confirmed events ({judged} confirmed; " \
+               f"no other channel can reach more than {runner_up})" in text
+        assert f"the {state.left} unjudged event(s) cannot change that" in text
+        assert state.left == len(rows()) - judged
+    finally:
+        mode.close()
+    _settle(qapp)
+    again = _pages.open_review_mode(full_screen=False)
+    try:
+        assert events.order() == "queue", "the order is remembered"
+        assert again.toggle_order() == "time", "O goes round: time, channel, to settle"
+    finally:
+        again.close()
