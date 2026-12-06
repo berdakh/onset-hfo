@@ -12,7 +12,8 @@ built under four rules:
    audit log (`Case.verify_log`).
 3. **A sign-off is of content, not of a file.** `sign_off` records who, in
    what role, saying what, against a **fingerprint** of every result,
-   setting, contact position and zone the report draws on. Change any of
+   setting, contact position and zone the report draws on, and of the
+   reader's findings (`casedraft`) when there are any. Change any of
    them and the sign-off is shown as *superseded*; the report says "not
    signed off for this content" until someone signs again.
 4. **Versions are kept.** Each report is a new numbered folder
@@ -106,6 +107,13 @@ def _inputs(case) -> dict:
     items["analysis"] = json.dumps(case.analysis, sort_keys=True, default=str)
     items["recordings"] = json.dumps([(r.session, r.run, r.source_sha256)
                                       for r in case.recordings])
+    # The reader's findings are content like any result: a sign-off covers
+    # them, and changing them supersedes it. Absent when there are none, so
+    # a case without findings keeps the fingerprint it had.
+    from onset_review.casedraft import findings_path
+
+    if findings_path(case).exists():
+        items["findings"] = _sha(findings_path(case))
     return items
 
 
@@ -294,6 +302,28 @@ def build_html(case, version: int, folder: Path, by: str) -> str:
     parts.append("<p><b>Onset zone as marked by the clinician:</b> " +
                  (_esc(", ".join(zone)) + f" (by {_esc(case.zones['soz'].get('by'))})"
                   if zone else "none marked") + ".</p>")
+
+    # The reader's findings, line by line with whose each is.
+    from onset_review import casedraft
+
+    findings = casedraft.load(case)
+    if findings["lines"]:
+        parts.append("<h2>Findings</h2>")
+        old = set(casedraft.stale(case, findings))
+        if old:
+            parts.append(f"<p class='warn'><b>{len(old)} quoted line(s) below are from results "
+                         "that have since changed</b> and are marked; they are not what the "
+                         "analyses say now.</p>")
+        rows = []
+        for entry in findings["lines"]:
+            whose = (f"quoted from {entry['source']}" if entry.get("source")
+                     else f"written by {entry.get('by') or 'the reader'}")
+            mark = " — <b>superseded</b>" if entry["text"] in old else ""
+            rows.append(f"<li>{_esc(entry['text'])} <span class='small'>[{_esc(whose)}"
+                        f"{mark}]</span></li>")
+        parts.append("<ul>" + "".join(rows) + "</ul>")
+        parts.append(f"<p class='small'>{_esc(casedraft.FINDINGS_NOTE)} Saved by "
+                     f"{_esc(findings.get('saved_by'))}, {_esc(findings.get('saved_at'))}.</p>")
 
     # Recordings and steps
     parts.append("<h2>Recordings</h2>")

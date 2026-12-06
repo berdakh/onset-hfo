@@ -147,6 +147,16 @@ def _fields(case):
             yield _rel(case, path), f"contact {row['name']}", ("electrodes", i, "name"), row["name"]
     for step, done in case.steps.items():
         yield "case.json", f"step {step} note", ("step", step), done.get("note", "")
+    # The reader's own lines of the findings (`onset_review.casedraft`) are
+    # typed text that goes straight into the report. Quoted lines are the
+    # analyses' sentences and hold nothing typed.
+    findings = Path(case.derivatives) / "findings.json"
+    if findings.exists():
+        data = json.loads(findings.read_text(encoding="utf-8"))
+        for i, entry in enumerate(data.get("lines", [])):
+            if not entry.get("source"):
+                yield (_rel(case, findings), f"findings line {i + 1}", ("findings", i),
+                       entry.get("text", ""))
     for i, entry in enumerate(case.log):
         action = str(entry.get("action", ""))
         if action in _LOG_ACTIONS_WITH_OUTSIDE_TEXT or action.startswith(
@@ -229,6 +239,14 @@ def redact(case, findings: list[Finding], names=(), by: str = "") -> int:
             lines[key[2]] = _clean(head, names) + sep + tail
             path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             changed += 1
+    wanted = sorted(k[1] for k in keys if k[0] == "findings")
+    if wanted:
+        path = Path(case.derivatives) / "findings.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for i in wanted:
+            data["lines"][i]["text"] = _clean(data["lines"][i]["text"], names)
+            changed += 1
+        path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     for key in keys:
         if key[0] == "log":
             entry = case.log[key[1]]
