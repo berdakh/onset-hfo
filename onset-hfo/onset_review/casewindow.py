@@ -2542,8 +2542,20 @@ class CaseWindow(QMainWindow):
         right = QVBoxLayout(body)
         right.addWidget(self.header)
         right.addWidget(self.pages, 1)
+        self.ask_button = QPushButton("Ask about this case…")
+        self.ask_button.setObjectName("onset_case_ask")
+        self.ask_button.setToolTip("Questions about the case, answered from its results "
+                                   "and checked before they are shown")
+        self.ask_button.clicked.connect(lambda _=False: self.open_ask())
+        self.ask_dialog = None
+        left = QWidget()
+        left.setFixedWidth(220)
+        column = QVBoxLayout(left)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(self.steps, 1)
+        column.addWidget(self.ask_button)
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(self.steps)
+        split.addWidget(left)
         split.addWidget(body)
         split.setStretchFactor(1, 1)
         self.setCentralWidget(split)
@@ -2552,6 +2564,16 @@ class CaseWindow(QMainWindow):
         self.statusBar().showMessage(credit())
         self.refresh()
         self.steps.setCurrentRow(0)
+
+    def open_ask(self, backend=None):
+        """The window for asking about the case (`onset_review.caseask`)."""
+        from onset_review.caseask import AskDialog
+
+        if self.ask_dialog is None:
+            self.ask_dialog = AskDialog(self.case, backend=backend, parent=self)
+        self.ask_dialog.show()
+        self.ask_dialog.raise_()
+        return self.ask_dialog
 
     def reader(self) -> str:
         if self._reader:

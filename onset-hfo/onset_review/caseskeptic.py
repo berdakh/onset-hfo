@@ -193,12 +193,22 @@ def ictal_checks(result, source: str = "") -> list[Check]:
     rows = []
     for name in seizures:
         rest = combine({k: v for k, v in seizures.items() if k != name})
-        now = str(rest.iloc[0]["channel"]) if len(rest) and \
-            float(rest.iloc[0]["median_ei"]) > 0 else ""
-        rows.append({"without": name, "leader": now, "same": now == lead})
+        best = float(rest["median_ei"].max()) if len(rest) else 0.0
+        # Every channel level at the highest median: `combine` orders ties by
+        # name, and a tie broken by the alphabet is not another channel
+        # taking the lead.
+        level = [str(c) for c in rest.loc[rest["median_ei"] == best, "channel"]] \
+            if best > 0 else []
+        now = lead if lead in level else (level[0] if level else "")
+        rows.append({"without": name, "leader": now, "same": now == lead,
+                     "level_with": [c for c in level if c != now]})
     same = sum(row["same"] for row in rows)
     text = (f"With each of the {len(rows)} seizures left out in turn, {lead} still had the "
             f"highest median index in {same} of {len(rows)}.")
+    shared = [row for row in rows if row["same"] and row["level_with"]]
+    if shared:
+        text += (f" In {len(shared)} of those it was level with another channel "
+                 f"({', '.join(dict.fromkeys(c for row in shared for c in row['level_with']))}).")
     changed = [row for row in rows if not row["same"]]
     if changed:
         text += " It did not without " + "; ".join(

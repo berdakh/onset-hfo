@@ -54,6 +54,23 @@ question-specific retrievals (a channel it names, the seizure comparison, a
 report section) follow the question. About 1,300 tokens in all on the first
 question; a few hundred new ones on the next.
 
+## The same split, over a whole case
+
+`onset_review/caseassistant.py` answers questions about a **case**: several
+recordings, pooled segments, several seizures, the checks, the map and the
+reader's findings. It is a separate, smaller loop over seven read-only tools
+(`case_overview`, `interictal_summary`, `ictal_summary`, `finding_checks`,
+`channel`, `zone_agreement`, `saved_findings`), and it reuses this agent's
+parts rather than its loop: `guard.check_question` before the model,
+`tools.dispatch` for every call, `guard.verify_answer` for numbers and
+directives, and the same backends. Two checks are its own: every channel
+named must be in the case, and no sentence may speak of an onset zone or
+focus other than the marked one, in any word order. Its citations are the
+files behind the tool results, collected by code. With no model it quotes
+the analyses' statements (`QuotingBackend`).
+`python -m onset_hfo.case ask CASE "…"`; the case window's *Ask about this
+case…* (`onset_review/caseask.py`).
+
 ## Why an agent at all
 
 Reading a detection table well is genuinely multi-step work: look at the

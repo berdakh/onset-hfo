@@ -6,6 +6,7 @@
     python -m onset_hfo.case prep /data/cases/P017
     python -m onset_hfo.case draft /data/cases/P017
     python -m onset_hfo.case check /data/cases/P017
+    python -m onset_hfo.case ask /data/cases/P017 "Did the leading channel hold in every segment?"
 
 `prep` runs every step that needs no judgement (overview, segments by the
 case's rule, the interictal and ictal analyses), ticks none of them, and
@@ -69,6 +70,19 @@ def main(argv=None) -> int:
                       help="with no sleep scored, take segments from any time (the "
                            "brief says so) rather than wait for sleep to be marked")
     prep.add_argument("--skip-ictal", action="store_true")
+    asking = sub.add_parser("ask", help="ask a question about the case; the answer is "
+                                        "checked against its results before it is shown")
+    asking.add_argument("folder")
+    asking.add_argument("question", nargs="?", default="")
+    asking.add_argument("--chat", action="store_true", help="keep asking, one line each")
+    asking.add_argument("--backend", default="",
+                        choices=["", "none", "ollama", "openai_compat", "transformers"],
+                        help="the model to answer with; by default the one the desktop "
+                             "assistant is configured for, else none (the analyses' own "
+                             "sentences are quoted)")
+    asking.add_argument("--model", default="")
+    asking.add_argument("--base-url", default="")
+    asking.add_argument("--trace", action="store_true", help="show every query and check")
     checking = sub.add_parser("check", help="how the findings hold up with each segment, "
                                             "recording or seizure left out in turn")
     checking.add_argument("folder")
@@ -88,6 +102,8 @@ def main(argv=None) -> int:
     case = Case.open(args.folder)
     if args.command == "prep":
         return _prep(case, args)
+    if args.command == "ask":
+        return _ask(case, args)
     if args.command == "check":
         from onset_review import caseskeptic
 
@@ -130,6 +146,37 @@ def main(argv=None) -> int:
             failed += 1
             print(f"{path}: not converted: {error}", file=sys.stderr)
     return 1 if failed else 0
+
+
+def _ask(case, args) -> int:
+    from onset_review.caseassistant import CaseAssistant, backend_for
+
+    backend = backend_for(args.backend, args.model, args.base_url)
+    assistant = CaseAssistant(case, backend)
+    print(f"case {case.case_id} · answering with: {backend.describe()}", file=sys.stderr)
+    history: list[tuple[str, str]] = []
+
+    def one(question: str) -> int:
+        answer = assistant.ask(question, history=history)
+        print(("[refused] " if answer.refused else "") + answer.text)
+        if answer.sources:
+            print("  from: " + "; ".join(answer.sources))
+        if args.trace:
+            for entry in answer.trace:
+                print(f"  {entry}")
+        if not answer.refused:
+            history.append((question, answer.text))
+        return 1 if answer.refused else 0
+
+    if args.chat:
+        for line in sys.stdin:
+            if line.strip():
+                one(line)
+        return 0
+    if not args.question:
+        print("give a question, or --chat", file=sys.stderr)
+        return 2
+    return one(args.question)
 
 
 def _prep(case, args) -> int:
